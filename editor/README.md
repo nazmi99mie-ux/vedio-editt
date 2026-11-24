@@ -34,6 +34,13 @@ dimainkan mengikut susunan asal.
   dijana sendiri, dimainkan perlahan dan direndahkan lagi ketika penceramah bercakap.
 - **Kesan bunyi:** whoosh sahaja, iaitu pada transisi, tajuk penting dan
   perkataan yang di-highlight (penanda emas). Tiada bunyi "ting".
+- **v4 (lebih menarik):**
+  - Hook dimulakan dengan montaj gambar majlis yang kabur di belakang kad penceramah,
+    bersama tajuk "WAKAF SEKAKI RM50".
+  - Kolaj tiga gambar bergaya polaroid untuk bahagian majlis pelancaran.
+  - Zoom-bump pada setiap perkataan penting, dan gerakan kamera "handheld" yang halus.
+  - Bar kemajuan emas di atas skrin.
+  - QR dengan cahaya berdenyut dan anak panah. QR sendiri tetap statik supaya mudah diimbas.
 - **Wajah:** setiap gambar mempunyai `face_band`. Semua teks diletakkan di luar
   kawasan wajah.
 

@@ -46,15 +46,20 @@ PHOTOS = {
 # trans: transition INTO the shot: cut | whip_l | whip_r | slide_up | slide_down | zoom | light | fade
 SHOTS = [
     # ---- HOOK
-    dict(at="hook", mode="card", scene="dusk", trans="cut",
-         card=dict(w=880, h=1130, cy=800), push=(1.22, 1.0), cam=(0, 260), sub_y=1500),
+    dict(at="hook", mode="card", scene="blur:ketibaan+banner+tanam", trans="cut",
+         card=dict(w=880, h=1130, cy=820), push=(1.22, 1.0), sub_y=1520,
+         overlays=[dict(kind="title", t_out=0.55, dur=4.7, text="WAKAF SEKAKI RM50", size=62, y=150,
+                        color="gold", anim="zoom")]),
 
     # ---- CONNECTION: where / what
     dict(at=43.10, mode="full", trans="zoom", zoom=(1.06, 1.16), drift=(0, -20)),
     dict(at=45.90, mode="photo", photo="ketibaan", trans="whip_l",
-         overlays=[dict(kind="lower3", t=46.1, dur=5.3, l1="PONDOK ZAWIYAH AN-NUR", l2="Gerik, Perak", y=1290)]),
-    dict(at=51.90, mode="photo", photo="banner", trans="slide_up",
-         overlays=[dict(kind="title", t=52.0, dur=4.0, text="MAJLIS PELANCARAN", size=64, y=200,
+         overlays=[dict(kind="lower3", t=46.1, dur=4.7, l1="PONDOK ZAWIYAH AN-NUR", l2="Gerik, Perak", y=1290)]),
+    dict(at=51.90, mode="collage", bg="banner", trans="slide_up", sub_y=1600,
+         cards=[dict(photo="banner", w=460, h=600, cx=300, cy=560, ang=-4),
+                dict(photo="tanam", w=460, h=600, cx=785, cy=650, ang=3.5),
+                dict(photo="ketibaan", w=520, h=400, cx=540, cy=1170, ang=-1.5)],
+         overlays=[dict(kind="title", t=52.0, dur=6.4, text="MAJLIS PELANCARAN", size=60, y=160,
                         color="gold", anim="rise", sfx=True)]),
     dict(at=58.70, mode="card", scene="dawn", trans="whip_r",
          card=dict(w=820, h=1050, cy=860), cam=(300, 60),
@@ -80,7 +85,7 @@ SHOTS = [
     dict(at=148.30, mode="full", trans="fade", zoom=(1.10, 1.40), drift=(0, 30), peak=True),
 
     # ---- FINAL IMPACT
-    dict(at=161.85, mode="card", scene="village", trans="whip_l",
+    dict(at=161.85, mode="card", scene="blur:ketibaan", trans="whip_l",
          card=dict(w=860, h=1100, cy=820), cam=(0, 160), slide=80),
     dict(at=168.40, mode="photo", photo="banner", trans="light",
          overlays=[dict(kind="title", t=168.6, dur=6.0, text="30 UNIT PINTU  ·  1 MUSOLLA", size=48, y=200,

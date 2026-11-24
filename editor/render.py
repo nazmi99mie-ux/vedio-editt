@@ -573,6 +573,62 @@ class PhotoScene:
         self.dust.draw(f, t, rise=0.4)
         return f
 
+class BlurPhotoBG:
+    """Heavily blurred, darkened event photo(s) drifting slowly: a 'real' living
+    background behind the speaker card.  Several paths = flash-cut montage."""
+    def __init__(self, paths, hold=1.25, dark=0.55):
+        self.frames = []
+        for p in paths:
+            im = cv2.imread(p); h, w = im.shape[:2]
+            sc = max(W / w, H / h) * 1.25
+            im = cv2.resize(im, (int(w * sc) + 2, int(h * sc) + 2), interpolation=cv2.INTER_AREA)
+            im = cv2.GaussianBlur(im, (0, 0), 22)
+            im = (im.astype(np.float32) * dark + np.array([18, 10, 4], np.float32)).clip(0, 255).astype(np.uint8)
+            self.frames.append(im)
+        self.hold = hold
+        self.dust = Particles(45, 17, color=(160, 215, 255), alpha=(0.15, 0.5))
+    def render(self, t, cam_y=0.0):
+        k = int(t / self.hold) % len(self.frames)
+        im = self.frames[k]; ih, iw = im.shape[:2]
+        lt = (t % self.hold) / self.hold if len(self.frames) > 1 else t / 20.0
+        z = 1.0 + 0.06 * lt
+        ox = (iw - W) / 2 + 40 * math.sin(t * 0.25); oy = (ih - H) / 2 + 30 * math.sin(t * 0.2) - cam_y * 0.1
+        M = np.float32([[z, 0, -ox * z - (z - 1) * W / 2], [0, z, -oy * z - (z - 1) * H / 2]])
+        f = cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        if len(self.frames) > 1:
+            fl = max(0.0, 1 - (t % self.hold) / 0.18)
+            if fl > 0: f = cv2.addWeighted(f, 1 - 0.35 * fl, np.full_like(f, 255), 0.35 * fl, 0)
+        self.dust.draw(f, t, rise=0.5)
+        return f
+
+@functools.lru_cache(16)
+def polaroid(path, w, h, focus_y):
+    """Photo cropped (cover) to w x h around focus_y, with white frame -> BGRA."""
+    im = cv2.imread(path); ih, iw = im.shape[:2]
+    sc = max(w / iw, h / ih)
+    im = cv2.resize(im, (int(iw * sc) + 1, int(ih * sc) + 1), interpolation=cv2.INTER_AREA)
+    ih, iw = im.shape[:2]
+    y0 = int(np.clip(focus_y * ih - h / 2, 0, ih - h)); x0 = (iw - w) // 2
+    im = im[y0:y0 + h, x0:x0 + w]
+    b = 16
+    card = np.full((h + 2 * b, w + 2 * b, 3), 250, np.uint8); card[b:b + h, b:b + w] = im
+    return np.dstack([card, rounded_mask(card.shape[1], card.shape[0], 10)])
+
+def draw_polaroid(f, path, w, h, focus_y, cx, cy, ang, scale, alpha):
+    if alpha <= 0.01: return
+    spr = polaroid(path, w, h, focus_y)
+    sh_, sw_ = spr.shape[:2]
+    pad = 70
+    big = np.zeros((sh_ + pad * 2, sw_ + pad * 2, 4), np.uint8)
+    big[pad:pad + sh_, pad:pad + sw_] = spr
+    M = cv2.getRotationMatrix2D(((sw_ + 2 * pad) / 2, (sh_ + 2 * pad) / 2), ang, scale)
+    rot = cv2.warpAffine(big, M, (big.shape[1], big.shape[0]), flags=cv2.INTER_LINEAR)
+    shadow = cv2.GaussianBlur(rot[..., 3], (0, 0), 16)
+    sh4 = np.dstack([np.zeros((*shadow.shape, 3), np.uint8), (shadow * 0.75).astype(np.uint8)])
+    x, y = cx - rot.shape[1] / 2, cy - rot.shape[0] / 2
+    blend_rgba(f, sh4, x + 10, y + 22, alpha)
+    blend_rgba(f, rot, x, y, alpha)
+
 @functools.lru_cache(4)
 def qr_card(width):
     q = cv2.imread(P.QR_IMAGE)
@@ -596,12 +652,24 @@ def draw_qr(f, tr, y0, title=True):
     sh = np.zeros((ch + 120, cw + 120), np.uint8); sh[60:-60, 60:-60] = 255
     sh = cv2.GaussianBlur(sh, (0, 0), 24)
     blend_rgba(f, np.dstack([np.zeros((*sh.shape, 3), np.uint8), (sh * 0.7).astype(np.uint8)]), x - 60, y - 40, a)
+    pulse = 0.5 + 0.5 * math.sin(tr * 4.2)
+    gl = np.zeros((ch + 160, cw + 160), np.uint8)
+    gl[80:-80, 80:-80] = rounded_mask(cw, ch, 34)
+    gl = cv2.GaussianBlur(gl, (0, 0), 22 + 10 * pulse)
+    blend_rgba(f, np.dstack([np.full_like(gl, 70), np.full_like(gl, 196), np.full_like(gl, 255), gl]),
+               x - 80, y - 80, a * (0.45 + 0.45 * pulse))
     ring = rounded_mask(cw + 12, ch + 12, 38)
     blend_rgba(f, np.dstack([np.full_like(ring, 70), np.full_like(ring, 196), np.full_like(ring, 255), ring]), x - 6, y - 6, a)
     blend_rgba(f, card, x, y, a)
+    # bouncing arrows pointing at the QR
+    for side in (-1, 1):
+        ax = W / 2 + side * (cw / 2 + 62) ; ay = y + ch / 2 + 14 * math.sin(tr * 6)
+        tri = np.array([[ax - side * 26, ay], [ax + side * 18, ay - 30], [ax + side * 18, ay + 30]], np.int32)
+        if a > 0.5: cv2.fillConvexPoly(f, tri, (70, 196, 255), cv2.LINE_AA)
     if title:
         t1 = text_sprite("IMBAS QR UNTUK WAKAF", F_BLACK, 56, fill=WHITE, stroke=6)
-        blend_rgba(f, t1, W / 2 - t1.shape[1] / 2, y0 - 110 + (1 - a) * 30, a)
+        t1 = scale_sprite(sweep_sprite(t1, (tr * 0.45) % 1.0), 1 + 0.03 * math.sin(tr * 4.2))
+        blend_rgba(f, t1, W / 2 - t1.shape[1] / 2, y0 - 80 - t1.shape[0] / 2 + (1 - a) * 30, a)
     # account box
     b = ease_out((tr - 0.35) / 0.5)
     if b <= 0: return
@@ -809,7 +877,7 @@ class Subs:
             self.spans.append((s, max(e, c[-1][0] + 0.25)))
 
     def sprite(self, word, kind, active, big):
-        size = 104 if big else 74
+        size = 96 if big else 74
         if kind == "allah":
             return text_sprite(word.upper(), F_BLACK, int(size * 1.08), fill=CREAM, stroke=7, glow=(255, 200, 120))
         if kind == "gold":
@@ -832,18 +900,18 @@ class Subs:
             gap = 6
             lines, curl, wsum = [], [], 0
             for i, sp in enumerate(sprs):
-                w = sp.shape[1] - 30
-                if curl and wsum + w > 960: lines.append(curl); curl, wsum = [], 0
+                w = sp.shape[1] - 30 + (40 if ch[i][5] else 0)
+                if curl and wsum + w > 880: lines.append(curl); curl, wsum = [], 0
                 curl.append(i); wsum += w + gap
             if curl: lines.append(curl)
             lh = (118 if big else 92)
             y = y_center - lh * (len(lines) - 1) / 2
             for ln in lines:
-                tw = sum(sprs[i].shape[1] - 30 for i in ln) + gap * (len(ln) - 1)
+                tw = sum(sprs[i].shape[1] - 30 + (40 if ch[i][5] else 0) for i in ln) + gap * (len(ln) - 1)
                 x = W / 2 - tw / 2
                 for i in ln:
                     it = ch[i]; sp = sprs[i]
-                    w = sp.shape[1] - 30
+                    w = sp.shape[1] - 30 + (40 if it[5] else 0)
                     if t < it[0] - 0.02:
                         blend_rgba(f, sp, x + w / 2 - sp.shape[1] / 2, y - sp.shape[0] / 2 + 6, 0.32 * fade)
                     else:
@@ -852,7 +920,7 @@ class Subs:
                         sc = (0.78 + 0.22 * ease_out(a)) * pop
                         oy = (1 - ease_out(a)) * 26
                         if it[5]:   # marker highlight for the most important words
-                            dk = text_sprite(it[2].upper(), F_BLACK, int((104 if big else 74) * 1.12),
+                            dk = text_sprite(it[2].upper(), F_BLACK, int((96 if big else 74) * 1.12),
                                              fill=(26, 18, 8), stroke=0, shadow=False)
                             m = clamp01((t - it[0]) / 0.16)
                             bw, bh = int((dk.shape[1] + 22) * sc), int((dk.shape[0] + 10) * sc)
@@ -977,7 +1045,7 @@ class Renderer:
         for i, sh in enumerate(self.shots):
             sh["t1"] = self.shots[i + 1]["t0"] if i + 1 < len(self.shots) else self.tl.total
             for ov in sh.get("overlays", []):
-                ov["tt"] = self.tl.tl(ov["t"])
+                ov["tt"] = ov["t_out"] if "t_out" in ov else self.tl.tl(ov["t"])
         self.total = self.tl.total
         yy, xx = np.ogrid[0:H, 0:W]
         d = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H * 0.45) / (H * 0.62)) ** 2)
@@ -990,6 +1058,10 @@ class Renderer:
                                  interpolation=cv2.INTER_NEAREST)[..., None] for _ in range(6)]
 
     def scene(self, name):
+        if name.startswith("blur:") and name not in self.scenes:
+            keys = name[5:].split("+")
+            self.scenes[name] = BlurPhotoBG([P.PHOTOS[k]["path"] for k in keys],
+                                            dark=0.62 if len(keys) > 1 else 0.55)
         if name.startswith("photo:") and name not in self.scenes:
             self.scenes[name] = PhotoScene(P.PHOTOS[name[6:]])
         if name not in self.scenes:
@@ -1016,7 +1088,8 @@ class Renderer:
                 pt_tl = self.tl.tl(pt)
                 if t >= pt_tl: z += dz * ease_out((t - pt_tl) / 0.12)
             dx, dy = sh.get("drift", (0, 0))
-            f = frame_full(img, z, dx * ease(u), dy * ease(u))
+            hx, hy = 5 * math.sin(tr * 1.3), 4 * math.sin(tr * 1.7 + 1)    # gentle handheld feel
+            f = frame_full(img, z, dx * ease(u) + hx, dy * ease(u) + hy)
             if sh.get("peak"):
                 # light dims a touch as he reaches "alam kubur", then lifts
                 ab = self.tl.tl(160.2); lift = 1 - 0.10 * math.exp(-((t - ab) / 1.2) ** 2)
@@ -1024,6 +1097,18 @@ class Renderer:
             return f
         if mode == "photo":
             return self.scene("photo:" + sh["photo"]).render(tr, dur)
+        if mode == "collage":
+            f = self.scene("blur:" + sh["bg"]).render(tr)
+            for k, c in enumerate(sh["cards"]):
+                e = ease_out((tr - k * 0.38) / 0.55)
+                if e <= 0: continue
+                sp = P.PHOTOS[c["photo"]]
+                ang = c["ang"] + (1 - e) * 10 * (1 if k % 2 else -1) + 0.6 * math.sin(tr * 0.8 + k)
+                sc = lerp(1.35, 1.0, e) * (1 + 0.02 * u)
+                dy = 6 * math.sin(tr * 0.9 + k * 1.7)
+                draw_polaroid(f, sp["path"], c["w"], c["h"], c.get("fy", sum(sp["face_band"]) / 2),
+                              c["cx"], c["cy"] + dy, ang, sc, min(1, e * 1.6))
+            return f
         name = sh.get("scene")
         sc = self.scene(name)
         cam = sh.get("cam", (0, 0))
@@ -1041,6 +1126,7 @@ class Renderer:
         elif isinstance(sc, TilesScene):
             f = sc.render(tr, dur); self.draw_rm(f, tr, sh)
         elif isinstance(sc, BokehScene): f = sc.render(tr, cam_y)
+        elif isinstance(sc, BlurPhotoBG): f = sc.render(tr, cam_y)
         if mode == "card":
             c = sh["card"]
             push = sh.get("push")
@@ -1120,7 +1206,19 @@ class Renderer:
         else:
             A = self.render_shot(self.shots[i - 1], t); B = self.render_shot(sh, t)
             f = self.transition(A, B, ease(p), sh["trans"])
+        # zoom bump on the most important words (whole frame, before text)
+        bump = 0.0
+        for ti in self.subs.imp_times:
+            if 0 <= t - ti < 0.5: bump = max(bump, math.exp(-(t - ti) / 0.14) * ease_out((t - ti) / 0.04))
+        if bump > 0.01 and sh["at"] != "end":
+            z = 1 + 0.045 * bump
+            M = np.float32([[z, 0, (1 - z) * W / 2], [0, z, (1 - z) * H * 0.45]])
+            f = cv2.warpAffine(f, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         f = self.finish(f, t, sh)
+        # thin gold progress bar keeps viewers watching to the QR
+        pw = int(W * clamp01(t / self.total))
+        f[0:7, :] = (f[0:7, :].astype(np.float32) * 0.35).astype(np.uint8)
+        f[0:7, :pw] = (70, 196, 255)
         if sh.get("qr") and not (t > self.total - 1.0):
             tr = t - sh["t0"]
             if sh["at"] == "end": draw_qr(f, tr - 0.4, 450, title=False)
