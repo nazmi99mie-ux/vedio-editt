@@ -1409,6 +1409,28 @@ def sad_music(T, R, rng):
     rms = np.sqrt(np.mean(mus[:int(T * SR)] ** 2)) + 1e-9
     return mus * (0.04 / rms)      # soft: well under the voice
 
+def user_music(T):
+    """Loop the user's track with equal-power crossfades; soft level."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", P.MUSIC_FILE, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
+                         capture_output=True, check=True).stdout
+    m = np.frombuffer(raw, np.float32).reshape(-1, 2)
+    a, b = int(P.MUSIC_USE[0] * SR), int(P.MUSIC_USE[1] * SR)
+    m = m[a:b].copy()
+    N = int(T * SR) + SR
+    out = np.zeros((N, 2), np.float32)
+    xf = int(P.MUSIC_XFADE * SR)
+    ramp = np.sin(np.linspace(0, np.pi / 2, xf)).astype(np.float32)[:, None]
+    piece = m; pos = 0; first = True
+    while pos < N:
+        seg = piece.copy()
+        if not first: seg[:xf] *= ramp
+        seg[-xf:] *= ramp[::-1]
+        j = min(N, pos + len(seg)); out[pos:j] += seg[:j - pos]
+        pos += len(seg) - xf; first = False
+        piece = m[int((P.MUSIC_LOOP_FROM - P.MUSIC_USE[0]) * SR):]
+    rms = np.sqrt(np.mean(out[:int(T * SR)] ** 2)) + 1e-9
+    return out * (0.04 / rms)
+
 def synth_audio(R):
     from scipy.signal import butter, sosfilt
     voice = load_voice()
@@ -1420,7 +1442,10 @@ def synth_audio(R):
         seg[:fl] *= ramp; seg[-fl:] *= ramp[::-1]
         i0 = int(t0 * SR); vo[i0:i0 + len(seg)] += seg
     rng = np.random.default_rng(7)
-    mus = sad_music(T, R, rng)
+    if getattr(P, "MUSIC_FILE", None) and os.path.exists(P.MUSIC_FILE):
+        mus = user_music(T)
+    else:
+        mus = sad_music(T, R, rng)
     # duck under the voice, swell at the end card
     hop = SR // 50
     e = np.convolve(np.abs(vo), np.ones(hop * 12) / (hop * 12), "same")

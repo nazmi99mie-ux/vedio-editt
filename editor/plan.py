@@ -29,6 +29,15 @@ END_CARD = 6.5
 ACCOUNT_NO = "558079530303"
 ACCOUNT_NAME = "An Nur Resources"
 BANK = "MAYBANK"
+
+# ---------------------------------------------------------------- music
+# User-supplied track (kept out of git in source/).  Only 0..52.0 s is used
+# (the clip ends with a loud platform outro sound).  It is looped with a
+# crossfade back to a phrase break so it covers the whole video.
+MUSIC_FILE = "source/music.m4a"
+MUSIC_USE = (0.0, 52.0)
+MUSIC_LOOP_FROM = 15.5
+MUSIC_XFADE = 2.2
 QR_IMAGE = "assets/qr_duitnow.jpg"
 QR_CROP = (60, 60, 747, 872)        # x0, y0, x1, y1 of the white QR card
 

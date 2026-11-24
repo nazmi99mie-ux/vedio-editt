@@ -29,9 +29,11 @@ Mukadimah (salam dan selawat) tidak dimasukkan. Tiga ayat yang berulang juga
 dibuang supaya video tidak melebihi 2 minit. Ayat-ayat yang digunakan tetap
 dimainkan mengikut susunan asal.
 
-- **Muzik:** instrumental sedih bernuansa Islamik/Timur Tengah (maqam Hijaz pada D):
-  seruling ney, petikan oud dan dengung drone, tanpa gendang. Muzik ini digubah dan
-  dijana sendiri, dimainkan perlahan dan direndahkan lagi ketika penceramah bercakap.
+- **Muzik:** lagu yang dibekalkan pengguna (`source/music.m4a`, tidak dimasukkan ke git).
+  Hanya 0–52 s digunakan kerana hujung klip ada bunyi penutup platform. Lagu diulang
+  dengan crossfade pada jeda frasa, dimainkan perlahan, dan direndahkan ketika
+  penceramah bercakap. Jika fail itu tiada, enjin akan guna muzik instrumental
+  maqam Hijaz yang dijana sendiri.
 - **Kesan bunyi:** whoosh sahaja, iaitu pada transisi, tajuk penting dan
   perkataan yang di-highlight (penanda emas). Tiada bunyi "ting".
 - **v4 (lebih menarik):**
