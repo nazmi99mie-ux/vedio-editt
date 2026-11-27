@@ -16,8 +16,8 @@ bad = False
 for i, sh in enumerate(plan):
     ws = []
     for (a, b) in sh["r"]:
-        ws += words(S, a, b, sh.get("src", "large2"))
-    toks = sh["txt"].split()
+        ws += words(S, a, b, sh.get("src", "large3"))
+    toks = sh.get("txt", "").split()
     if len(toks) != len(ws):
         bad = True
         print(f"--- shot {i}: {len(toks)} tokens vs {len(ws)} words")
@@ -44,7 +44,11 @@ for i, sh in enumerate(plan):
         tok = tok.replace("+", " ")
         out.append([w[0], w[1], ("|" if cut else "") + tok, em])
         force = False
-    d = {k: v for k, v in sh.items() if k not in ("r", "txt", "src")}
+    for m in sh.get("manual", []):
+        mm = list(m) + [0] * (4 - len(m))
+        out.append([mm[0], mm[1], mm[2], mm[3]])
+    out.sort(key=lambda w: w[0])
+    d = {k: v for k, v in sh.items() if k not in ("r", "txt", "src", "manual")}
     d["words"] = out
     shots.append(d)
 if bad:

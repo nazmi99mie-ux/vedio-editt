@@ -2,7 +2,7 @@ import json, sys, glob
 
 def load(S):
     segs = []
-    for f in [f"{S}/work/large.jsonl", f"{S}/work/large2.jsonl"]:
+    for f in [f"{S}/work/large.jsonl", f"{S}/work/large2.jsonl", f"{S}/work/large3.jsonl"]:
         try:
             for l in open(f):
                 d = json.loads(l)
@@ -13,11 +13,12 @@ def load(S):
     return segs
 
 
-def words(S, a, b, prefer="large2"):
+def words(S, a, b, prefer="large3"):
     segs = load(S)
     # prefer large2 segments where they cover the range
     p = [s for s in segs if s["src"].endswith(prefer if prefer.endswith(".jsonl") else prefer + ".jsonl") and s["s"] < b and s["e"] > a]
-    use = p if p else [s for s in segs if s["s"] < b and s["e"] > a]
+    p2 = [s for s in segs if s["src"].endswith("large2.jsonl") and s["s"] < b and s["e"] > a]
+    use = p if p else p2 if p2 else [s for s in segs if s["s"] < b and s["e"] > a]
     out = []
     for s in use:
         for w in s["w"]:

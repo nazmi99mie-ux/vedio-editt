@@ -48,12 +48,12 @@ env = np.convolve(speech[::480], np.ones(int(k / 480)) / int(k / 480), mode="sam
 env = np.clip(env * 3, 0, 1)
 env = np.interp(np.arange(n) / 480, np.arange(len(env)), env).astype(np.float32)
 
-sr, m = wavfile.read(f"{S}/assets/music.wav")
+sr, m = wavfile.read(f"{S}/assets/music_islami.wav")
 m = m.astype(np.float32) / 32768
 if len(m) < n:
     m = np.concatenate([m, m])
 m = m[:n]
-g_speech, g_gap = 10 ** (-26 / 20), 10 ** (-15 / 20)
+g_speech, g_gap = 10 ** (-23 / 20), 10 ** (-13 / 20)
 gain = g_gap + (g_speech - g_gap) * env
 # boost music on b-roll intros and the last seconds
 t = np.arange(n) / SR
