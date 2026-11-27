@@ -18,7 +18,8 @@ GREEN = (60, 170, 60)
 WHITE = (255, 255, 255)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--src"); ap.add_argument("--vo", default=None); ap.add_argument("--fonts")
+ap.add_argument("--src"); ap.add_argument("--vo", default=None)
+ap.add_argument("--clean", default=None, help="WAV suara asal yang telah dibersihkan (denoise.py)"); ap.add_argument("--fonts")
 ap.add_argument("--out"); ap.add_argument("--work", default="/tmp/ribat_work")
 A = ap.parse_args()
 os.makedirs(A.work, exist_ok=True)
@@ -381,7 +382,7 @@ def build_audio():
     import soundfile as sf
     m = music(); m = m / np.abs(m).max() * 0.6
     sf.write(f"{A.work}/music.wav", m.astype(np.float32), SR)
-    src = os.path.join(A.src, "madinah.mp4")
+    src = A.clean or os.path.join(A.src, "madinah.mp4")
     filt = []
     for i, (o, a, b) in enumerate(SEG_OUT):
         ms = int(o * 1000)
@@ -390,7 +391,7 @@ def build_audio():
     k = len(SEG_OUT)
     # bersihkan suara asal: buang dengung angin/orang ramai, tonjolkan kejelasan
     filt.append("".join(f"[s{i}]" for i in range(k)) + f"amix=inputs={k}:normalize=0,pan=mono|c0=c0,"
-                "highpass=f=95,afftdn=nf=-28:nr=14,equalizer=f=250:t=q:w=1:g=-2,equalizer=f=3000:t=q:w=1.2:g=4,"
+                "highpass=f=95," + ("" if A.clean else "afftdn=nf=-28:nr=14,") + "equalizer=f=250:t=q:w=1:g=-2,equalizer=f=3000:t=q:w=1.2:g=4,"
                 "acompressor=threshold=-24dB:ratio=3.5:attack=8:release=120:makeup=6,alimiter=limit=0.95,asplit=2[voice][sc]")
     filt.append("[1:a]volume=0.40[mus]")
     filt.append("[mus][sc]sidechaincompress=threshold=0.03:ratio=8:attack=15:release=400[duck]")
