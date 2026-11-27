@@ -1,0 +1,38 @@
+{
+ "_nota": "Masa 'src' dan 'from' ialah saat dalam video asal madinah.mp4. Sari kata ditulis semula dari pendengaran mesin; semak sebelum siar.",
+ "segments": [
+  {"src": [70.6, 76.9],
+   "shots": [
+     {"from": 70.6, "kind": "aroll", "lower": "TESTIMONI JEMAAH RIBAT TRAVEL"},
+     {"from": 73.7, "kind": "flight", "title": "KE TANAH\nSUCI"}],
+   "subs": [[70.6, 73.7, "Saya nak share sikit pengalaman..."],
+            [73.7, 76.9, "datang ikut umrah ke Makkah dan Madinah."]]},
+  {"src": [77.0, 86.0],
+   "shots": [
+     {"from": 77.0, "kind": "photo", "img": "kaabah_siang.jpg", "title": "PENGALAMAN\nPERTAMA KALI", "kb": {"cx": [0.5, 0.5], "cy": [0.52, 0.5], "z": [1.0, 1.12]}},
+     {"from": 81.5, "kind": "photo", "img": "kaabah_malam.jpg", "title": "PENGALAMAN\nPERTAMA KALI", "kb": {"cx": [0.5, 0.52], "cy": [0.55, 0.52], "z": [1.12, 1.0]}}],
+   "subs": [[77.0, 82.2, "Bagi saya, ini experience pertama kali..."],
+            [82.2, 86.0, "senang cakap, memang tak dapat digambarkan."]]},
+  {"src": [93.3, 107.0],
+   "shots": [
+     {"from": 93.3, "kind": "aroll"},
+     {"from": 96.2, "kind": "dome", "title": "PERJUANGAN\nRASULULLAH"},
+     {"from": 100.4, "kind": "clip", "ss": 9.0, "title": "MADINAH\nAL-MUNAWWARAH"},
+     {"from": 103.6, "kind": "clip", "ss": 129.0, "title": "MADINAH\nAL-MUNAWWARAH"}],
+   "subs": [[93.3, 96.2, "Ini bukan sekadar untuk buat ibadat,"],
+            [96.2, 102.5, "tapi kita melihat perjuangan Nabi Muhammad SAW membina agama Islam."],
+            [102.5, 107.0, "Apa yang kita ada sekarang, semuanya daripada Rasulullah SAW."]]},
+  {"src": [111.0, 120.2],
+   "shots": [
+     {"from": 111.0, "kind": "aroll"},
+     {"from": 116.0, "kind": "photo", "img": "ziarah2.jpg", "title": "BERSAMA\nRIBAT TRAVEL", "kb": {"cx": [0.5, 0.5], "cy": [0.6, 0.58], "z": [1.1, 1.25]}}],
+   "subs": [[111.0, 113.6, "Saya menyeru untuk bro-bro semua,"],
+            [113.6, 120.2, "siapa yang nak pi umrah, boleh pi dengan Ribat!"]]},
+  {"src": [120.3, 123.5],
+   "shots": [{"from": 120.3, "kind": "aroll"}],
+   "subs": [[120.3, 123.5, "Ribat... bagi saya memang best!"]]},
+  {"src": [133.9, 137.6],
+   "shots": [{"from": 133.9, "kind": "photo", "img": "ziarah1.jpg", "title": "REVIEW\nJUJUR!", "kb": {"cx": [0.5, 0.5], "cy": [0.62, 0.6], "z": [1.25, 1.1]}}],
+   "subs": [[133.9, 137.6, "Itu review. Review jujur!"]]}
+ ]
+}
