@@ -7,7 +7,7 @@ D = os.path.dirname(os.path.abspath(__file__))
 W, H, FPS = 1080, 1920, 30
 TOTAL = 24.5
 NF = int(TOTAL * FPS)
-PHOTO = "/root/.claude/uploads/c7d05e99-71e4-5847-9853-aeb05ac3a566/f703929e-image.jpg"
+PHOTO = os.path.join(D, "ustaz_photo_v2.jpg")
 SRC_FR = os.path.join(D, "frames/src/%04d.png")
 OUT = os.path.join(D, "out")
 os.makedirs(OUT, exist_ok=True)
@@ -58,13 +58,13 @@ SUB_TEASER = [(s, min(e, 1.95), g) for s, e, g in SUB_TEASER]
 
 # visual timeline: (start, end, source, zoom0, zoom1, center0, center1)
 VIS = [
-    (0.0, 1.9, "U", 1.32, 1.12, (0.50, 0.36), (0.50, 0.40)),
+    (0.0, 1.9, "U", 1.32, 1.12, (0.47, 0.38), (0.47, 0.42)),
     (1.9, 3.7, "P3", 1.00, 1.10, (0.50, 0.50), (0.48, 0.48)),
-    (3.7, 7.9, "U", 1.00, 1.09, (0.50, 0.50), (0.50, 0.45)),
+    (3.7, 7.9, "U", 1.00, 1.09, (0.47, 0.50), (0.46, 0.45)),
     (7.9, 10.7, "P1", 1.0, 1.08, (0.45, 0.5), (0.55, 0.5)),
-    (10.7, 13.65, "U", 1.28, 1.42, (0.50, 0.37), (0.50, 0.36)),
+    (10.7, 13.65, "U", 1.30, 1.45, (0.46, 0.40), (0.46, 0.42)),
     (13.65, 16.7, "P2", 1.12, 1.12, (0.38, 0.55), (0.58, 0.55)),
-    (16.7, 19.85, "U", 1.06, 1.18, (0.50, 0.46), (0.50, 0.40)),
+    (16.7, 19.85, "U", 1.06, 1.20, (0.48, 0.48), (0.47, 0.42)),
     (19.85, TOTAL, "P3", 1.04, 1.20, (0.50, 0.52), (0.50, 0.45)),
 ]
 CUTS = [v[0] for v in VIS[1:]]
@@ -99,9 +99,43 @@ CINZ = os.path.join(D, "fonts/Cinzel.ttf")
 A = {}
 
 
+def audio_features():
+    import wave
+    with wave.open(os.path.join(D, "voice48.wav")) as w:
+        v = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+    SR = 48000
+    tl = np.zeros(int(TOTAL * SR) + SR, np.float32)
+    for (a, b, o) in [TEASER] + SEGS:
+        seg = v[int(a * SR):int(b * SR)]
+        i = int(o * SR)
+        tl[i:i + len(seg)] = seg
+    env = np.zeros(NF, np.float32)
+    bars = np.zeros((NF, 18), np.float32)
+    edges = np.geomspace(120, 3800, 19)
+    fr = np.fft.rfftfreq(2048, 1 / SR)
+    for k in range(NF):
+        c = int(k / FPS * SR)
+        x = tl[max(0, c - 1024):c + 1024]
+        if len(x) < 2048:
+            x = np.pad(x, (0, 2048 - len(x)))
+        env[k] = np.sqrt(np.mean(x ** 2))
+        X = np.abs(np.fft.rfft(x * np.hanning(2048)))
+        bars[k] = [X[(fr >= edges[j]) & (fr < edges[j + 1])].mean() for j in range(18)]
+    env = env / (np.percentile(env, 97) + 1e-9)
+    bars = np.log1p(bars / (np.percentile(bars, 97) + 1e-9) * 8) / np.log1p(8)
+    sm = np.zeros_like(env); sb = np.zeros_like(bars)
+    for k in range(NF):
+        p = sm[k - 1] if k else 0
+        sm[k] = p + (env[k] - p) * (0.6 if env[k] > p else 0.18)
+        pb = sb[k - 1] if k else 0
+        sb[k] = pb + (bars[k] - pb) * np.where(bars[k] > pb, 0.7, 0.25)
+    A["env"] = np.clip(sm, 0, 1.2)
+    A["bars"] = np.clip(sb, 0, 1.1)
+
+
 def init():
-    ph = Image.open(PHOTO).convert("RGB").crop((0, 150, 597, 845))
-    big = ph.resize((ph.width * 4, ph.height * 4), Image.LANCZOS).filter(ImageFilter.UnsharpMask(3, 80, 2))
+    ph = Image.open(PHOTO).convert("RGB").crop((0, 20, 709, 845))
+    big = ph.resize((ph.width * 3, ph.height * 3), Image.LANCZOS).filter(ImageFilter.UnsharpMask(3, 80, 2))
     A["U"] = big
     A["U_bg"] = cover(ph, W, H).filter(ImageFilter.GaussianBlur(40))
     A["fgbox"] = {"U": (0, 170, 1080, 1257), "P": (0, 470, 1080, 810)}
@@ -118,6 +152,12 @@ def init():
     A["parts"] = [(rng.uniform(0, W), rng.uniform(0, H), rng.uniform(4, 14), rng.uniform(8, 40), rng.uniform(0, 6.28),
                    rng.uniform(0.15, 0.5)) for _ in range(45)]
     A["fonts"] = {}
+    audio_features()
+    bx, by, bw, bh = A["fgbox"]["U"]
+    ring = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(ring).rounded_rectangle((bx + 30, by + 60, bx + bw - 30, by + bh - 60), 60, outline=255, width=40)
+    ring = np.asarray(ring.filter(ImageFilter.GaussianBlur(60)), np.float32) / 255
+    A["ring"] = ring[..., None]
     A["wcache"] = {}
     # tone curve LUT (s-curve, warm highlights / teal shadows)
     x = np.linspace(0, 1, 256)
@@ -215,6 +255,8 @@ def visual(t):
     if a > 0 and since < 0.35:
         z *= 1 + 0.07 * (1 - ease(since / 0.35))
     if src == "U":
+        z *= 1 + 0.035 * A["env"][min(NF - 1, int(t * FPS))]
+    if src == "U":
         bg = A["U_bg"].copy()
         img = A["U"]
         bx, by, bw, bh = A["fgbox"]["U"]
@@ -256,6 +298,10 @@ def grade(img, t, src):
     lum = f.mean(axis=2, keepdims=True)
     f = lum + (f - lum) * (1.12 if src == "U" else 1.05)
     f *= A["vig"]
+    if src == "U":
+        f = 235 * (1 - np.exp(-f / 205)) / (1 - np.exp(-255 / 205)) * 0.93
+        e = float(A["env"][min(NF - 1, int(t * FPS))])
+        f += A["ring"] * np.array([255, 190, 90], np.float32) * (0.05 + 0.28 * e)
     if (1.9 <= t < 3.7) or t >= 19.85:
         f *= 0.55
     elif src != "U":
@@ -392,6 +438,24 @@ def overlays(canvas, t):
                 sc = 0.9 + 0.1 * ease_out_back(q / 0.4)
                 gl = (255, 150, 40) if fp == CINZ else None
                 text_center(canvas, txt, y + 20 * (1 - ease(q / 0.4)), sz, col, fp, wg, al, sc, stroke=4, glow=gl)
+    # voice-reactive waveform + label (only while the ustaz's photo is on screen)
+    k = min(NF - 1, int(t * FPS))
+    vis_u = any(a <= t < b and s == "U" for (a, b, s, *_r) in VIS)
+    if vis_u:
+        d = ImageDraw.Draw(canvas)
+        nb = 36
+        bw_, gap_ = 12, 9
+        x0 = W / 2 - (nb * bw_ + (nb - 1) * gap_) / 2
+        cyw = 1790
+        for j in range(nb):
+            v = A["bars"][k][abs(j - nb // 2) % 18 if j >= nb // 2 else (nb // 2 - 1 - j) % 18]
+            h = 6 + 70 * float(v) * (0.55 + 0.45 * math.sin(j * 0.9 + t * 7) ** 2)
+            x = x0 + j * (bw_ + gap_)
+            d.rounded_rectangle((x, cyw - h, x + bw_, cyw + h), 6, fill=(255, 206, 84, 215))
+        e = float(A["env"][k])
+        rr = 9 + 5 * e
+        d.ellipse((W / 2 - 165 - rr, 1872 - rr, W / 2 - 165 + rr, 1872 + rr), fill=(255, 90, 70, int(150 + 100 * min(1, e))))
+        text_center(canvas, "AUDIO ASAL KULIAH", 1872, 30, (255, 235, 200), MONT, 700, 0.9, stroke=3, track=1)
     # progress bar
     pw = int(W * t / TOTAL)
     ImageDraw.Draw(canvas).rectangle((0, H - 10, pw, H), fill=(255, 206, 84, 230))
