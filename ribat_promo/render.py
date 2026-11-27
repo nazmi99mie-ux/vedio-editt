@@ -10,6 +10,7 @@ FONT_DIR : Anton-Regular.ttf, Montserrat-SemiBold.ttf, Montserrat-Black.ttf
 import argparse, json, os, subprocess, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
+import illus
 
 W, H, FPS = 1080, 1920, 30
 GOLD = (247, 170, 40)
@@ -33,16 +34,18 @@ F_BLACK = lambda s: font("Montserrat-Black.ttf", s)
 # (jenis, sumber, mula, tamat, tajuk, parameter Ken Burns / klip)
 SCENES = [
     ("intro", None, 0.0, 3.2, None, None),
-    ("photo", "kaabah_siang.jpg", 3.2, 8.0, "IMPIAN KE\nTANAH SUCI", dict(cx=(0.50, 0.50), cy=(0.52, 0.50), z=(1.00, 1.12))),
-    ("photo", "kaabah_malam.jpg", 8.0, 13.8, "UMRAH TENANG\n& TERATUR", dict(cx=(0.50, 0.52), cy=(0.55, 0.52), z=(1.12, 1.00))),
-    ("photo", "kaabah_siang.jpg", 13.8, 17.4, "DI HADAPAN\nKAABAH", dict(cx=(0.48, 0.48), cy=(0.47, 0.46), z=(1.7, 2.1))),
-    ("clip", "madinah.mp4", 17.4, 20.0, "MADINAH\nAL-MUNAWWARAH", dict(ss=9.0)),
-    ("clip", "madinah.mp4", 20.0, 22.6, "MADINAH\nAL-MUNAWWARAH", dict(ss=24.0)),
-    ("photo", "ziarah1.jpg", 22.6, 25.4, "ZIARAH\nBERSEJARAH", dict(cx=(0.50, 0.50), cy=(0.62, 0.60), z=(1.25, 1.10))),
-    ("photo", "ziarah2.jpg", 25.4, 28.4, "ZIARAH\nBERSEJARAH", dict(cx=(0.50, 0.50), cy=(0.60, 0.58), z=(1.10, 1.25))),
-    ("outro", None, 28.4, 36.0, None, None),
+    ("flight", None, 3.2, 8.0, "TERBANG KE\nTANAH SUCI", None),                      # ilustrasi
+    ("photo", "kaabah_siang.jpg", 8.0, 11.0, "MAKKAH\nAL-MUKARRAMAH", dict(cx=(0.50, 0.50), cy=(0.52, 0.50), z=(1.00, 1.10))),
+    ("photo", "kaabah_malam.jpg", 11.0, 14.0, "UMRAH TENANG\n& TERATUR", dict(cx=(0.50, 0.52), cy=(0.55, 0.52), z=(1.12, 1.00))),
+    ("photo", "kaabah_siang.jpg", 14.0, 17.6, "DI HADAPAN\nKAABAH", dict(cx=(0.48, 0.48), cy=(0.47, 0.46), z=(1.7, 2.1))),
+    ("dome", None, 17.6, 20.0, "MADINAH\nAL-MUNAWWARAH", None),                      # ilustrasi
+    ("clip", "madinah.mp4", 20.0, 22.2, "MADINAH\nAL-MUNAWWARAH", dict(ss=9.0)),
+    ("clip", "madinah.mp4", 22.2, 24.6, "MADINAH\nAL-MUNAWWARAH", dict(ss=129.0)),
+    ("photo", "ziarah1.jpg", 24.6, 27.4, "ZIARAH\nBERSEJARAH", dict(cx=(0.50, 0.50), cy=(0.62, 0.60), z=(1.25, 1.10))),
+    ("photo", "ziarah2.jpg", 27.4, 30.4, "ZIARAH\nBERSEJARAH", dict(cx=(0.50, 0.50), cy=(0.60, 0.58), z=(1.10, 1.25))),
+    ("outro", None, 30.4, 38.0, None, None),
 ]
-VO_START = [3.5, 8.2, 14.0, 17.7, 22.9, 29.0, 33.0]
+VO_START = [3.5, 8.2, 14.2, 17.9, 24.9, 31.0, 35.0]
 DUR = SCENES[-1][3]
 CUTS = [s[2] for s in SCENES[1:]]
 
@@ -131,7 +134,7 @@ for s in SCENES:
     if s[4] and s[4] not in TITLES:
         TITLES[s[4]] = text_layer(s[4], F_TITLE(150), GOLD, stroke=5, spacing=4)
 TAG = text_layer("RIBAT TRAVEL", F_BLACK(40), WHITE, stroke=0, shadow=True)
-LOGO_SMALL = logo_rgba(170)
+PATTERN = illus.pattern_layer(alpha=30)
 LOGO_BIG = logo_rgba(560)
 
 # ---------------------------------------------------------------- helpers
@@ -169,6 +172,7 @@ def brand_bg(t):
 # ---------------------------------------------------------------- scene renderers
 def render_intro(lt, d):
     im = brand_bg(lt).convert("RGBA")
+    im.alpha_composite(PATTERN)
     s = 0.6 + 0.4 * ease_out(lt / 0.9) + 0.03 * lt
     lg = LOGO_BIG.resize((int(560 * s), int(560 * s)), Image.LANCZOS)
     a = ease_out(lt / 0.6)
@@ -204,6 +208,7 @@ def render_clip(sc, lt, d):
 
 def render_outro(lt, d):
     im = brand_bg(lt + 5).convert("RGBA")
+    im.alpha_composite(PATTERN)
     s = 0.7 + 0.3 * ease_out(lt / 0.8)
     lg = LOGO_BIG.resize((int(500 * s), int(500 * s)), Image.LANCZOS)
     im.alpha_composite(lg, ((W - lg.width) // 2, int(520 - lg.height / 2)))
@@ -244,7 +249,10 @@ def render_scene(i, t):
     s = SCENES[i]; lt, d = t - s[2], s[3] - s[2]
     if s[0] == "intro": return render_intro(lt, d)
     if s[0] == "outro": return render_outro(lt, d)
-    im = render_photo(s, lt, d) if s[0] == "photo" else render_clip(s, lt, d)
+    if s[0] == "photo": im = render_photo(s, lt, d)
+    elif s[0] == "clip": im = render_clip(s, lt, d)
+    elif s[0] == "flight": im = illus.flight_frame(lt, d, F_BLACK(46), F_SUB(40))
+    else: im = illus.dome_frame(lt, d)
     im.alpha_composite(SHADE)
     # tajuk besar: muncul sekali bagi tajuk yang sama berturut-turut
     title = s[4]
@@ -335,14 +343,14 @@ def music():
     add(riser(3.0), 0.2, 0.7)
     for c in [3.2] + CUTS[1:]:
         add(boom(), c, 0.9); add(whoosh(), c - 0.5, 0.8)
-    b = 3.2
-    while b < 34.6:
-        if not (27.8 < b < 28.6):
+    b, outro, end_hit = 3.2, SCENES[-1][2], VO_START[-1] + 1.6
+    while b < end_hit:
+        if not (outro - 0.6 < b < outro + 0.2):
             add(kick(), b, 0.75)
             add(tak(), b + beat / 2, 0.22)
             add(tak(), b + beat * 0.75, 0.12)
         b += beat
-    add(boom(), 34.6, 1.0)
+    add(boom(), end_hit, 1.0)
     return out
 
 def build_audio():
