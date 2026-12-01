@@ -11,6 +11,7 @@ import argparse, json, os, subprocess, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 import illus
+import music as music_mod
 
 W, H, FPS = 1080, 1920, 30
 GOLD = (247, 170, 40)
@@ -321,66 +322,10 @@ def frame(t):
 
 # ---------------------------------------------------------------- audio
 SR = 48000
-def music():
-    n = int(DUR * SR); t = np.arange(n) / SR
-    out = np.zeros(n)
-    rng = np.random.default_rng(1)
-    def lp(x, a):  # penapis laluan-rendah satu kutub
-        from scipy.signal import lfilter
-        return lfilter([1 - a], [1, -a], x)
-    # pad sinematik D minor
-    pad = np.zeros(n)
-    for f, g in [(73.42, .5), (110.0, .35), (146.83, .3), (174.61, .22), (220.0, .18), (293.66, .08)]:
-        for det in (-0.4, 0.4):
-            ph = 2 * np.pi * (f + det) * t
-            pad += g * (2 * ((ph / (2 * np.pi)) % 1) - 1)  # gergaji
-    pad = lp(pad, 0.985) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.15 * t))
-    pad *= np.clip(t / 2.5, 0, 1) * np.clip((DUR - t) / 1.5, 0, 1)
-    out += pad * 0.25
-    def add(sig, at, gain=1.0):
-        i = int(at * SR); j = min(n, i + len(sig)); out[i:j] += sig[: j - i] * gain
-    def kick(dur=0.45, f0=110, f1=42):
-        tt = np.arange(int(dur * SR)) / SR
-        f = f1 + (f0 - f1) * np.exp(-tt * 30)
-        return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 7)
-    def boom():
-        tt = np.arange(int(2.2 * SR)) / SR
-        f = 32 + 60 * np.exp(-tt * 12)
-        s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 2.2)
-        nz = lp(rng.standard_normal(len(tt)), 0.9) * np.exp(-tt * 5) * 0.6
-        return s + nz
-    def tak():
-        tt = np.arange(int(0.12 * SR)) / SR
-        nz = rng.standard_normal(len(tt))
-        nz = nz - lp(nz, 0.7)
-        return nz * np.exp(-tt * 45) + 0.5 * np.sin(2 * np.pi * 420 * tt) * np.exp(-tt * 35)
-    def whoosh(d=0.5):
-        tt = np.arange(int(d * SR)) / SR
-        nz = rng.standard_normal(len(tt))
-        env = (tt / d) ** 2
-        return (nz - lp(nz, 0.95)) * env * 0.5
-    def riser(d):
-        tt = np.arange(int(d * SR)) / SR
-        nz = rng.standard_normal(len(tt)); env = (tt / d) ** 3
-        tone = np.sin(2 * np.pi * np.cumsum(200 + 900 * (tt / d) ** 2) / SR) * 0.2
-        return ((nz - lp(nz, 0.9)) * 0.5 + tone) * env
-    beat = 60 / 100
-    add(riser(INTRO_D - 0.2), 0.2, 0.7)
-    for c in CUTS:
-        add(boom(), c, 0.9); add(whoosh(), c - 0.5, 0.8)
-    b, outro, end_hit = INTRO_D, SCENES[-1][2], SCENES[-1][2] + 2.0
-    while b < end_hit:
-        if not (outro - 0.6 < b < outro + 0.2):
-            add(kick(), b, 0.75)
-            add(tak(), b + beat / 2, 0.22)
-            add(tak(), b + beat * 0.75, 0.12)
-        b += beat
-    add(boom(), end_hit, 1.0)
-    return out
-
 def build_audio():
     import soundfile as sf
-    m = music(); m = m / np.abs(m).max() * 0.6
+    speech = [(o, o + (b - a)) for o, a, b in SEG_OUT]
+    m = music_mod.compose(DUR, INTRO_D, SCENES[-1][2], speech, SR) * 0.6
     sf.write(f"{A.work}/music.wav", m.astype(np.float32), SR)
     src = A.clean or os.path.join(A.src, "madinah.mp4")
     filt = []
@@ -392,8 +337,8 @@ def build_audio():
     # bersihkan suara asal: buang dengung angin/orang ramai, tonjolkan kejelasan
     filt.append("".join(f"[s{i}]" for i in range(k)) + f"amix=inputs={k}:normalize=0,pan=mono|c0=c0,"
                 "highpass=f=95," + ("" if A.clean else "afftdn=nf=-28:nr=14,") + "equalizer=f=250:t=q:w=1:g=-2,equalizer=f=3000:t=q:w=1.2:g=4,"
-                "acompressor=threshold=-24dB:ratio=3.5:attack=8:release=120:makeup=6,alimiter=limit=0.95,asplit=2[voice][sc]")
-    filt.append("[1:a]volume=0.40[mus]")
+                f"acompressor=threshold=-24dB:ratio=3.5:attack=8:release=120:makeup=6,alimiter=limit=0.95,apad,atrim=0:{DUR},asplit=2[voice][sc]")
+    filt.append("[1:a]volume=0.50[mus]")
     filt.append("[mus][sc]sidechaincompress=threshold=0.03:ratio=8:attack=15:release=400[duck]")
     filt.append(f"[voice][duck]amix=inputs=2:normalize=0,apad,atrim=0:{DUR},loudnorm=I=-14:TP=-1.0:LRA=9[out]")
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", src, "-i", f"{A.work}/music.wav", "-filter_complex", ";".join(filt),
